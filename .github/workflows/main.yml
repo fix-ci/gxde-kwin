@@ -2,7 +2,7 @@ name: Build Debian Package
 
 on:
   push:
-    branches: [ main, master, 'release/*' ]   # 可按需调整分支
+    branches: [ main, master, 5.24, 'release/*' ]   # 可按需调整分支
 
 jobs:
   build-deb:
