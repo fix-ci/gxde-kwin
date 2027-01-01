@@ -17,6 +17,8 @@
 #include "workspace.h"
 // Qt
 #include <QDebug>
+// STL
+#include <cstdlib>
 
 namespace KWin
 {
@@ -38,6 +40,27 @@ RootInfo *RootInfo::create()
         xcb_configure_window_checked(connection(), supportWindow, XCB_CONFIG_WINDOW_STACK_MODE, lowerValues)));
     if (!error.isNull()) {
         qCDebug(KWIN_CORE) << "Error occurred while lowering support window: " << error->error_code;
+    }
+
+    // Mark this X11 KWin build as the GXDE variant. dde-qt6platform-plugins
+    // (dxcb) reads the _GXDE_KWIN_X11 property from the _NET_SUPPORTING_WM_CHECK
+    // window to enable its GXDE specific tooltip frame handling; without this
+    // marker the OSD/notification content windows created by DTK apps are never
+    // re-attached to their DXCB frame window and end up in the top-left corner.
+    // deepin-kwin also identifies itself as "KWin", so the WM name alone cannot
+    // tell them apart.
+    {
+        static const char gxdeMarker[] = "_GXDE_KWIN_X11";
+        xcb_intern_atom_cookie_t markerCookie = xcb_intern_atom(connection(), false, sizeof(gxdeMarker) - 1, gxdeMarker);
+        if (xcb_intern_atom_reply_t *markerReply = xcb_intern_atom_reply(connection(), markerCookie, nullptr)) {
+            if (markerReply->atom != XCB_NONE) {
+                const uint32_t markerValue = 1;
+                xcb_change_property(connection(), XCB_PROP_MODE_REPLACE, supportWindow,
+                                    markerReply->atom, XCB_ATOM_CARDINAL, 32, 1, &markerValue);
+                xcb_flush(connection());
+            }
+            free(markerReply);
+        }
     }
 
     const NET::Properties properties = NET::Supported |
